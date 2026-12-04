@@ -1,0 +1,94 @@
+#PRACTICAL 1 EXPONENTIAL 
+x <- c(50,60,80,150,180,190,250,320,400,480)
+T <- sum(x) + 140*800
+theta <- T/10
+t <- seq(0,20000,1)
+plot(t, exp(-t/theta), type="l")
+
+y <- c(85,151,280,376,492,520,623,715,820,914)
+T2 <- sum(y) + 50*914
+theta2 <- T2/10
+R_mle <- exp(-t/theta2)
+R_umvue <- (1-t/T2)^9
+plot(t, R_mle, type="l", col="blue")
+lines(t, R_umvue, col="red")
+t[which.max(abs(R_mle-R_umvue))]
+
+# PRACTICAL 2 WEIBULL DISTRIBUTION
+x <- c(0.35,0.59,0.96,0.99,1.69,1.97,2.07,2.58,2.71,2.90,3.67,3.99,5.35,13.77)
+n <- length(x)
+xs <- sort(x)
+F <- (1:n-0.3)/(n+0.4)
+X <- log(xs); Y <- log(-log(1-F))
+plot(X,Y); abline(lm(Y~X))
+
+negll <- function(p) -sum(log(p[1]/p[2])+(p[1]-1)*log(x/p[2])-(x/p[2])^p[1])
+fit <- optim(c(1,3), negll, hessian=TRUE)
+k <- fit$par[1]; l <- fit$par[2]
+se <- sqrt(diag(solve(fit$hessian)))
+c(k,l) - 1.96*se
+c(k,l) + 1.96*se
+
+t <- seq(0.01,15,0.01)
+R <- exp(-(t/l)^k)
+h <- (k/l)*(t/l)^(k-1)
+plot(t,R,type="l")
+plot(t,h,type="l")
+
+# PRACTICAL 3 GAMMA DISTRIBUTION
+x <- c(0.35,0.59,0.96,0.99,1.69,1.97,2.07,2.58,2.71,2.90,3.67,3.99,5.35,13.77)
+n <- length(x)
+xbar <- mean(x)
+s <- log(xbar) - mean(log(x))
+k <- (3 - s + sqrt((s-3)^2 + 24*s))/(12*s)
+
+for(i in 1:100){
+  f <- log(k) - digamma(k) - s
+  fp <- 1/k - trigamma(k)
+  k <- k - f/fp
+}
+theta <- xbar/k
+k; theta
+
+t <- seq(0.01,15,0.01)
+R <- 1 - pgamma(t, shape=k, scale=theta)
+plot(t, R, type="l")
+
+# PRACTICAL 4 LOGNORMAL DISTRIBUTION
+x <- c(17.88,28.92,33.00,41.52,42.12,45.60,48.40,51.84,51.96,54.12,55.56,67.80,
+       68.64,68.64,68.88,84.12,93.12,98.64,105.12,105.84,127.92,128.04,173.40)
+y <- log(x)
+qqnorm(y); qqline(y)
+shapiro.test(y)
+
+mu <- mean(y)
+sigma <- sqrt(mean((y-mu)^2))
+mu; sigma
+
+t <- seq(0.1,500,0.1)
+R <- 1 - plnorm(t, mu, sigma)
+h <- dlnorm(t, mu, sigma)/R
+par(mfrow=c(1,2))
+plot(t, R, type="l", main="Reliability")
+plot(t, h, type="l", main="Hazard rate")
+
+# PRACTICAL 5 EXPONENTIAL POWER CURVE METHOD
+v <- c(80,100,120)
+d <- list(c(1700,2448,3230,3445,3538,5809),
+          c(1090,1907,2147,2645,2903,3357,4135),
+          c(630,848,1121,1307,1321,1357,1984,2331))
+n <- 8
+r <- sapply(d, length)
+T <- sapply(d, function(z) sum(z) + (n-length(z))*max(z))
+
+negll <- function(p) {
+  th <- exp(p[1]) * v^(-p[2])
+  sum(r*log(th) + T/th)
+}
+fit <- optim(c(10,1), negll, method="BFGS")
+c <- exp(fit$par[1]); p <- fit$par[2]
+c; p
+
+theta50 <- c * 50^(-p)
+theta50
+exp(-10000/theta50)
