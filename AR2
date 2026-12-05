@@ -1,0 +1,52 @@
+# 1. Enter data (48 monthly values, 1950-1953, read from your image)
+x <- c(68.63,68.63,68.63,68.63,68.63,68.63,59.16,48.7,47.54,50.91,44.7,42.85,
+       39.62,44.45,38.98,42.62,48.27,59.39,51.66,38.55,60.33,72.27,68.62,69.63,
+       72.2,67.87,64.91,53.85,37.96,23.23,12.68,9.84,7.82,11.78,10.22,12.19,
+       18.6,26.97,22.52,19.18,17.14,18.61,20.02,22.65,38.99,76.55,87.99,99.8)
+n <- length(x)
+
+# Task 1: time series plot
+plot(ts(x, start = c(1950, 1), frequency = 12), main = "Recruitment series", ylab = "Recruitment")
+
+# Task 2: sample ACVF and ACF by formula (lags 0 to 10)
+xbar <- mean(x)
+g <- numeric(11)
+for (k in 0:10) g[k + 1] <- sum((x[1:(n - k)] - xbar) * (x[(1 + k):n] - xbar)) / n
+r <- g / g[1]
+round(g, 4)    # ACVF
+round(r, 4)    # ACF
+plot(0:10, r, type = "h", xlab = "Lag", ylab = "ACF", main = "Sample ACF")
+abline(h = 0)
+abline(h = c(-1, 1) * 1.96 / sqrt(n), lty = 2, col = "blue")
+
+# Task 3: Yule-Walker estimates for AR(2)
+R   <- matrix(c(1, r[2], r[2], 1), 2, 2)
+phi <- solve(R, c(r[2], r[3]))              # a1-hat, a2-hat
+a1  <- phi[1]; a2 <- phi[2]
+sigma2 <- g[1] * (1 - a1 * r[2] - a2 * r[3])  # sigma_w^2 hat
+a0  <- xbar * (1 - a1 - a2)                 # a0-hat
+c(a0 = a0, a1 = a1, a2 = a2, sigma2 = sigma2)
+
+# Task 4: fitted model
+cat("X_t =", round(a0, 4), "+", round(a1, 4), "X_{t-1} +", round(a2, 4), "X_{t-2} + Z_t,",
+    "Z_t ~ WN(0,", round(sigma2, 4), ")\n")
+
+# Task 5: 12-month ahead forecasts and standard errors
+h  <- 12
+xf <- c(x, rep(0, h))
+for (i in 1:h) xf[n + i] <- a0 + a1 * xf[n + i - 1] + a2 * xf[n + i - 2]
+pred <- xf[(n + 1):(n + h)]
+
+psi <- numeric(h); psi[1] <- 1; psi[2] <- a1
+for (j in 3:h) psi[j] <- a1 * psi[j - 1] + a2 * psi[j - 2]
+se <- sqrt(sigma2 * cumsum(psi^2))
+round(cbind(h = 1:h, pred, se), 4)
+
+# Forecast plot with 95% limits
+plot(1:(n + h), c(x, rep(NA, h)), type = "l", xlab = "Time", ylab = "Recruitment",
+     ylim = range(x, pred - 1.96 * se, pred + 1.96 * se), main = "12-month forecast")
+lines((n + 1):(n + h), pred, col = "red", lwd = 2)
+lines((n + 1):(n + h), pred + 1.96 * se, col = "blue", lty = 2)
+lines((n + 1):(n + h), pred - 1.96 * se, col = "blue", lty = 2)
+
+# Optional check: ar(x, order.max = 2, aic = FALSE, method = "yw")
